@@ -150,7 +150,7 @@ public class AndroidAutoTarget
         this.aslHandler.initTimerHandler(this.timerHandler);
         this.requestHandler.initExBoxNavServices(this.exboxGuidanceListenerImpl);
 
-        MIBLogger.getInstance().info("VCAndroidAuto mod available (MacsInSpace fork 0.1.5-beta4"
+        MIBLogger.getInstance().info("VCAndroidAuto mod available (MacsInSpace fork 0.1.5-beta5"
                 + (Variant.MUSIC_ONLY ? ", music only)" : ")"));
     }
 

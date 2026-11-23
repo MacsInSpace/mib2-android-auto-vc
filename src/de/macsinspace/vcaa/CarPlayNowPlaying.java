@@ -203,14 +203,37 @@ public final class CarPlayNowPlaying implements DSICarplayListener, DSIServiceSt
             if (instance != this) {
                 return;
             }
-            if (data == null || valid != 1) {
-                setTrack(null, null, null, false);
-            } else {
+            String t = data == null ? "" : clean(data.title);
+            // #62 (K3342): the first track showed, later ones never did, and
+            // the line went blank after a menu change. An update without a
+            // title (between tracks, or a partial one) no longer clears the
+            // last track; only the service going away does (detach). Any
+            // update with a title is taken, whatever its valid flag says.
+            if (t.length() != 0) {
                 setTrack(data.title, data.artist, data.album, true);
             }
-            MIBLogger.getInstance().debug("CarPlay now playing: valid=" + valid + " " + (data == null ? "null" : data.toString()));
+            logUpdate(valid, t.length(), data == null);
         } catch (Throwable t) {
             log("CarPlay now playing: update failed " + t);
+        }
+    }
+
+    private static int updatesLogged;
+
+    /**
+     * Each update at info level (the shipped log level), the first 40 and then
+     * every 50th, so a Save logs shows whether track changes reach the jar.
+     * Lengths only: song names stay out of logs that end up in public issues.
+     */
+    private static void logUpdate(int valid, int titleLength, boolean noData) {
+        int n;
+        synchronized (CarPlayNowPlaying.class) {
+            n = ++updatesLogged;
+        }
+        if (n <= 40 || n % 50 == 0) {
+            log("CarPlay now playing: update " + n + " valid=" + valid
+                    + (noData ? " no data" : " title=" + titleLength + " chars")
+                    + " shown=" + (known ? "yes" : "no"));
         }
     }
 
