@@ -168,6 +168,10 @@ public class NavigationHandler {
         sendRoad();
 
         nextTurn = new NavTurn(turnSide, event, turnAngle, turnNumber);
+        if (event == Constants.NAVIGATIONTURNEVENT_ROUNDABOUT_ENTER_AND_EXIT) {
+            // What the phone gave for a roundabout (#216: Waze sends no angle).
+            MIBLogger.getInstance().info("roundabout: side=" + turnSide + " angle=" + turnAngle + " exit=" + turnNumber);
+        }
 
         // A new route after the dial was handed back: the phone may not ask
         // for the focus again (#160), so its turn data turns guiding back on.

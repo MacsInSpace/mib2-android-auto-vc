@@ -171,7 +171,22 @@ public class NavTurn {
             if (turnSide == Constants.NAVIGATIONTURNSIDE_RIGHT) {
                 maneuverDescriptor.mainElement = ManeuverDescriptorMainElement.ROUNDABOUT_TRS_RIGHT;
             }
-            maneuverDescriptor.direction = calculateRoundaboutDirection();
+            if (turnAngle >= 1 && turnAngle <= 360) {
+                maneuverDescriptor.direction = calculateRoundaboutDirection();
+                return maneuverDescriptor;
+            }
+            // No exit angle (Waze sends none, mib-cluster-map #216): an angle
+            // of 0 came out as VW 128, a U-turn, at every roundabout. With
+            // the exit number, draw the roundabout's exits spread evenly and
+            // point at that exit, so counting the exits on the pictogram
+            // gives the number the phone says. Without either: the
+            // roundabout symbol alone, no direction.
+            if (turnNumber >= 1 && turnNumber <= 12) {
+                roundaboutByExitNumber(maneuverDescriptor);
+                return maneuverDescriptor;
+            }
+            maneuverDescriptor.mainElement = ManeuverDescriptorMainElement.PREPARE_ROUNDABOUT;
+            maneuverDescriptor.direction = ManeuverDescriptorDirection.STRAIGHT;
             return maneuverDescriptor;
         }
 
@@ -194,7 +209,36 @@ public class NavTurn {
         return maneuverDescriptor;
     }
 
+    /*
+     * Exits 1..arms-1 at equal angles from the entry (arms counts the entry):
+     * at least a four-arm roundabout, so exits 1-3 come out right, straight
+     * and left as on most roundabouts; more exits, more arms, and the
+     * phone's exit is never drawn as a U-turn. The other exits go in as side
+     * streets so their count is on the pictogram.
+     */
+    private void roundaboutByExitNumber(BapManeuverDescriptor maneuverDescriptor) {
+        int arms = turnNumber < 3 ? 4 : turnNumber + 1;
+        if (arms < 4) {
+            arms = 4;
+        }
+        byte[] side = new byte[arms - 2];
+        int n = 0;
+        for (int k = 1; k < arms; ++k) {
+            int vw = toVwDirection((k * 360) / arms);
+            if (k == turnNumber) {
+                maneuverDescriptor.direction = vw;
+            } else if (n < side.length) {
+                side[n++] = (byte) vw;
+            }
+        }
+        maneuverDescriptor.sideStreets = side;
+    }
+
     private int calculateRoundaboutDirection() {
+        return toVwDirection(turnAngle);
+    }
+
+    private int toVwDirection(int turnAngle) {
         // Android "right" through roundabout is 90 maps to VW 192
         // Android "straight" through roundabout is 180 maps to VW 0
         // Android "left" through roundabout is 270 maps to VW 64
