@@ -37,6 +37,7 @@ import org.dsi.ifc.global.ResourceLocator;
 import org.osgi.framework.ServiceReference;
 
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -91,6 +92,11 @@ public class AndroidAutoTarget
     static /* synthetic */ Class class$de$vw$mib$popup$PopupInformationHandler;
 
     private int albumCounter = 0;
+    // The last track (title, artist, album) and when its cover came in, so a
+    // cover is only cleared on a real track change (mib-cluster-map #69).
+    private String lastTrackKey = null;
+    private long lastCoverMs = 0;
+    private static final long COVER_KEEP_MS = 3000;
 
     public AndroidAutoTarget(GenericEvents genericEvents, int n, String string) {
         super(genericEvents, n, string);
@@ -150,7 +156,7 @@ public class AndroidAutoTarget
         this.aslHandler.initTimerHandler(this.timerHandler);
         this.requestHandler.initExBoxNavServices(this.exboxGuidanceListenerImpl);
 
-        MIBLogger.getInstance().info("VCAndroidAuto mod available (MacsInSpace fork 0.1.5-beta6"
+        MIBLogger.getInstance().info("VCAndroidAuto mod available (MacsInSpace fork 0.1.5-beta7"
                 + (Variant.MUSIC_ONLY ? ", music only)" : ")"));
     }
 
@@ -421,11 +427,28 @@ public class AndroidAutoTarget
 
         if (valid != 1) return;
 
+        // The cover is cleared only when the track really changes, and not
+        // when its cover came in just before the track data (the phone can
+        // send them in either order). Clearing it on a repeat of the same
+        // track, or after the new cover, left the cockpit with no cover
+        // while the head unit showed one (mib-cluster-map #69).
+        String key = trackData.title + "\u0001" + trackData.artist + "\u0001" + trackData.album;
+        boolean changed = !key.equals(lastTrackKey);
+        lastTrackKey = key;
+        long sinceCover = System.currentTimeMillis() - lastCoverMs;
+
         TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__title= trackData.title;
         TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__album = trackData.album;
         TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__artist = trackData.artist;
         TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__total_time = trackData.duration;
-        TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__is_cover_available = false;
+        if (changed) {
+            if (lastCoverMs > 0 && sinceCover >= 0 && sinceCover < COVER_KEEP_MS) {
+                MIBLogger.getInstance().info("cover: new track, cover kept (it came " + sinceCover + " ms before the track)");
+            } else {
+                TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__is_cover_available = false;
+                MIBLogger.getInstance().info("cover: new track, waiting for its cover");
+            }
+        }
         TrackInfo.CURRENT_TRACK_INFO.updateList(TrackInfo.mMetaInfos);
     }
 
@@ -453,7 +476,10 @@ public class AndroidAutoTarget
 
         albumCounter++;
 
-        TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__cover = copyToIcab(resourceLocator);
+        ResourceLocator cover = copyToIcab(resourceLocator);
+        if (cover == null) return;
+        lastCoverMs = System.currentTimeMillis();
+        TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__cover = cover;
         TrackInfo.mMetaInfos[0].avdc_audio_current_track_info__is_cover_available = true;
         TrackInfo.CURRENT_TRACK_INFO.updateList(TrackInfo.mMetaInfos);
 
@@ -463,39 +489,47 @@ public class AndroidAutoTarget
         ListManager.getGenericASLList(810015).updateList(mActiveTrackInfo);
     }
 
+    // Each cover gets its own file name (two names in turn). The cockpit's
+    // picture server only sends a cover again when its path changes, so with
+    // one fixed name a new track could keep the old cover or none
+    // (mib-cluster-map #69). The file is written whole under a temporary name
+    // first, so the cockpit never reads half a picture.
     private ResourceLocator copyToIcab(ResourceLocator input) {
+        if (input == null || input.url == null) return null;
+        String path = "/var/app/icab/tmp/0_gal_" + (albumCounter % 2 == 0 ? "a" : "b") + ".png";
+        File tmp = new File(path + ".part");
+        File dst = new File(path);
         FileInputStream fis = null;
         FileOutputStream fos = null;
-
-        ResourceLocator out = new ResourceLocator("/var/app/icab/tmp/0_gal.png");
-
+        int total = 0;
+        boolean ok = false;
         try {
             fis = new FileInputStream(input.url);
-            fos = new FileOutputStream(out.url);
-
-            // Buffer to hold file content temporarily
-            byte[] buffer = new byte[1024];
+            fos = new FileOutputStream(tmp);
+            byte[] buffer = new byte[8192];
             int length;
-
-            // Read data from the source file and write it to the destination
             while ((length = fis.read(buffer)) > 0) {
                 fos.write(buffer, 0, length);
+                total += length;
             }
-
-            MIBLogger.getInstance().trace("File copied successfully!");
+            ok = total > 0;
         } catch (IOException e) {
-            e.printStackTrace();
+            MIBLogger.getInstance().info("cover: copy failed " + e);
         } finally {
-            try {
-                // Close streams to prevent resource leaks
-                if (fis != null) fis.close();
-                if (fos != null) fos.close();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            try { if (fis != null) fis.close(); } catch (IOException e) { }
+            try { if (fos != null) fos.close(); } catch (IOException e) { ok = false; }
         }
-
-        return out;
+        if (ok) {
+            dst.delete();
+            ok = tmp.renameTo(dst);
+        }
+        if (!ok) {
+            tmp.delete();
+            MIBLogger.getInstance().info("cover: not used (" + total + " bytes from " + input.url + ")");
+            return null;
+        }
+        MIBLogger.getInstance().info("cover: " + total + " bytes, sent as " + path);
+        return new ResourceLocator(path);
     }
 
 
