@@ -7,12 +7,13 @@ import java.io.FileInputStream;
  * mib-cluster-map's carplay_cover fetches it from the iPod driver, writes a PNG
  * for the cockpit and names it in POINTER: "<count> <path>", or "<count> -"
  * for none. This watches that small file (in RAM) and passes on each change.
- * Without carplay_cover the file is missing and nothing happens.
+ * Without carplay_cover the file is missing: then it only looks every 2 s.
  */
 final class CarPlayCover implements Runnable {
     static final String POINTER = "/tmp/clustermap-cover";
     private static final String PREFIX = "/var/app/icab/tmp/cp_cover_";
     private static final int WAIT_MS = 150;
+    private static final int MISSING_WAIT_MS = 2000;
 
     interface Listener {
         /** path: the cover's file, or null for none. */
@@ -56,7 +57,8 @@ final class CarPlayCover implements Runnable {
                     return;
                 }
             }
-            String now = this.read();
+            String line = this.read();
+            String now = line == null ? "" : line;
             if (!now.equals(last)) {
                 last = now;
                 try {
@@ -70,7 +72,7 @@ final class CarPlayCover implements Runnable {
                     return;
                 }
                 try {
-                    this.wait(WAIT_MS);
+                    this.wait(line == null ? MISSING_WAIT_MS : WAIT_MS);
                 } catch (InterruptedException e) {
                     return;
                 }
@@ -88,6 +90,7 @@ final class CarPlayCover implements Runnable {
         return path.startsWith(prefix) ? path : null;
     }
 
+    /** The pointer line, "" while it is empty, or null while the file is missing. */
     private String read() {
         FileInputStream in = null;
         try {
@@ -96,7 +99,7 @@ final class CarPlayCover implements Runnable {
             int n = in.read(buffer);
             return n <= 0 ? "" : new String(buffer, 0, n).trim();
         } catch (Throwable t) {
-            return "";
+            return null;
         } finally {
             try {
                 if (in != null) {
