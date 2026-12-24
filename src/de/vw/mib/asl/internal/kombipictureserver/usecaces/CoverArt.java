@@ -30,6 +30,7 @@ BapAudioSdDelegate {
     private boolean isWaitingForIsCoverValid;
     private static CoverArt current;
     private ResourceLocator _sentCarPlayCover;
+    private int _sentCarPlayHandle;
     private static /*final*/ int BAP_AUDIO_SD_INVALID_HANDLE;
     static /* synthetic */ Class class$org$dsi$ifc$kombipictureserver$DSIKombiPictureServer;
     static /* synthetic */ Class class$org$dsi$ifc$kombipictureserver$DSIKombiPictureServerListener;
@@ -196,8 +197,10 @@ BapAudioSdDelegate {
         if (CoverArt._isActiveSourceSupportsCoverArt(this.getBapActiveSourceType())) {
             ResourceLocator cp = this.carPlayCover();
             if (cp != null) {
-                if (bl || this._sentCarPlayCover != cp) {
+                int handle = this.getBapAudioSdService().getCurrentStationHandle().getCurrentStationHandleCurrentStationHandle();
+                if (bl || this._sentCarPlayCover != cp || this._sentCarPlayHandle != handle) {
                     this._sentCarPlayCover = cp;
+                    this._sentCarPlayHandle = handle;
                     MIBLogger.getInstance().info("CarPlay cover sent, source type " + this.getBapActiveSourceType());
                     this._transmitCoverArt(cp);
                 }

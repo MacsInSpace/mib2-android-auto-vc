@@ -6,6 +6,9 @@ import de.vw.mib.asl.framework.api.dsiproxy.DSIProxyFactory;
 import de.vw.mib.asl.framework.api.dsiproxy.DSIServiceStateListener;
 import de.vw.mib.asl.internal.kombipictureserver.usecaces.CoverArt;
 import de.vw.mib.bap.mqbab2.audiosd.functions.CurrentStationInfo;
+import de.vw.mib.bap.mqbab2.common.api.APIFactory;
+import generated.de.vw.mib.asl.internal.avdc.audio.bap.mediabrowser.transformer.AVDCAudioBapMediaBrowserActiveTrackInfoCollector;
+import generated.de.vw.mib.asl.internal.ListManager;
 import de.vw.mib.genericevents.Target;
 import org.dsi.ifc.carplay.AppState;
 import org.dsi.ifc.carplay.CallState;
@@ -41,10 +44,17 @@ public final class CarPlayNowPlaying implements DSICarplayListener, DSIServiceSt
     private static String album = "";
     private static boolean known;
     private static ResourceLocator cover;
+    // The cockpit shows a cover only with a new track number, and the stock
+    // code has none for CarPlay. Set with each cover as for Android Auto
+    // (AndroidAutoTarget), but only once CarPlay is the source on the cockpit:
+    // the number belongs to the media player's own track otherwise.
+    private static boolean trackNumberDue;
+    private static int trackNumber;
 
     private final Target owner;
     private DSICarplay service;
     private boolean responseListenerAdded;
+    private CarPlayCover coverWatcher;
 
     private CarPlayNowPlaying(Target owner) {
         this.owner = owner;
@@ -96,6 +106,14 @@ public final class CarPlayNowPlaying implements DSICarplayListener, DSIServiceSt
         if (!known || title.length() == 0) {
             return null;
         }
+        if (trackNumberDue) { // CurrentStationInfo asks only while CarPlay is the source
+            trackNumberDue = false;
+            try {
+                APIFactory.getAPIFactory().getThreadSwitchingService().enqueue(new TrackNumber());
+            } catch (Throwable t) {
+                log("CarPlay cover: no track number " + t);
+            }
+        }
         return new String[] { title, artist, album };
     }
 
@@ -116,6 +134,9 @@ public final class CarPlayNowPlaying implements DSICarplayListener, DSIServiceSt
                     this.responseListenerAdded = true;
                 }
                 this.subscribe();
+                if (this.coverWatcher == null) {
+                    this.coverWatcher = CarPlayCover.start(new CoverListener(this));
+                }
                 log("CarPlay now playing: subscribed (" + name + ", " + instanceId + ")");
             } catch (Throwable t) {
                 log("CarPlay now playing: subscribe failed " + t);
@@ -158,6 +179,10 @@ public final class CarPlayNowPlaying implements DSICarplayListener, DSIServiceSt
         }
         this.responseListenerAdded = false;
         this.service = null;
+        if (this.coverWatcher != null) {
+            this.coverWatcher.stop();
+            this.coverWatcher = null;
+        }
         setCover(null);
         setTrack(null, null, null, false);
     }
@@ -188,9 +213,73 @@ public final class CarPlayNowPlaying implements DSICarplayListener, DSIServiceSt
             String now = locator == null ? null : locator.toString();
             changed = was == null ? now != null : !was.equals(now);
             cover = locator;
+            if (changed) {
+                trackNumberDue = true;
+            }
         }
         if (changed) {
+            CurrentStationInfo.refreshLater();
             CoverArt.refreshFromCarPlay();
+        }
+    }
+
+    private static final class TrackNumber implements Runnable {
+        public void run() {
+            try {
+                AVDCAudioBapMediaBrowserActiveTrackInfoCollector[] track =
+                    (AVDCAudioBapMediaBrowserActiveTrackInfoCollector[]) ListManager.getGenericASLList(810015).getDSIObjects();
+                if (track == null || track.length == 0 || track[0] == null) {
+                    log("CarPlay cover: the media player has no track entry");
+                    return;
+                }
+                long before = track[0].avdc_audio_bap_mediabrowser_entry_id;
+                int now;
+                synchronized (CarPlayNowPlaying.class) {
+                    now = ++trackNumber;
+                    if (now == before) {
+                        now = ++trackNumber;
+                    }
+                }
+                track[0].avdc_audio_bap_mediabrowser_entry_id = now;
+                track[0].avdc_audio_bap_mediabrowser_abs_pos = now;
+                ListManager.getGenericASLList(810015).updateList(track);
+            } catch (Throwable t) {
+                log("CarPlay cover: track number failed " + t);
+            }
+        }
+    }
+
+    /** A change from CarPlayCover's thread, handed to the cockpit's BAP thread. */
+    private static final class CoverListener implements CarPlayCover.Listener, Runnable {
+        private final CarPlayNowPlaying from;
+        private String path;
+
+        CoverListener(CarPlayNowPlaying from) {
+            this.from = from;
+        }
+
+        public void coverChanged(String newPath) {
+            synchronized (this) {
+                this.path = newPath;
+            }
+            APIFactory.getAPIFactory().getThreadSwitchingService().enqueue(this);
+        }
+
+        public void run() {
+            String now;
+            synchronized (this) {
+                now = this.path;
+            }
+            try {
+                synchronized (CarPlayNowPlaying.class) {
+                    if (instance != this.from || this.from.service == null) {
+                        return;
+                    }
+                }
+                setCover(now == null ? null : new ResourceLocator(now));
+            } catch (Throwable t) {
+                log("CarPlay cover: failed " + t);
+            }
         }
     }
 

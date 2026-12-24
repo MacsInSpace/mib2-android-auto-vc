@@ -43,6 +43,7 @@ This project aims to finish what VW started. To bring Navigation and music infor
   - [X] Album
   - [X] Artist
   - [X] Cover art
+  - [X] With CarPlay: title, album and artist; cover art together with [mib-cluster-map](https://github.com/MacsInSpace/mib-cluster-map)'s `carplay_cover` (`CLUSTERMAP_CARPLAY_COVER=1`)
   - [ ] Show which app is currently playing music
 - [ ] Prevent forcing navigation view when navigation starts (I don´t yet know if it is possible)
 - [ ] Imperial units (contributions welcome)
