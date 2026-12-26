@@ -1,76 +1,87 @@
-> [!NOTE]
-> **Maintained fork.** adi961 no longer owns an MQB car and stopped maintaining
-> [the original](https://github.com/adi961/mib2-android-auto-vc). This fork carries
-> fixes found while using the jar alongside
-> [MIB Cluster Map](https://github.com/MacsInSpace/mib-cluster-map), which bundles it
-> as its turn-arrows mode. Report problems in
-> [this fork's issues](https://github.com/MacsInSpace/mib2-android-auto-vc/issues).
->
-> Changes since adi961's 0.1.4:
-> - The arrows come back after the car sleeps. After the Android Auto service
->   registers again, the jar resets navigation focus to the car; if the phone then
->   sends turn data without asking for focus again, focus is handed back to it.
-> - The jar also writes its log to `/tmp/VCAndroidAuto.log` (1 MB cap), because the
->   interface's console output is not saved anywhere.
-> - Missing `break`s in `NavigationHandler.navigationFocus`.
-> - One jar for VW and SEAT. `BAPString.setContent` returns the string on VW firmware
->   and nothing on SEAT; a jar compiled against one lost music and arrows on the other.
->   The jar now looks the method up at run time.
->- The log level file is found as any file named `MIBLogger*` (`MIBLogger`,
->   `MIBLogger.txt`) in the top folder of either SD card, containing `DEBUG` or
->   `TRACE`. It is looked for again when Android Auto connects.
->- The cluster is told when the turn pictogram changes. The jar wrote each new
->   pictogram into navigation list 751 but never signalled that datapool, so the
->   cluster kept drawing the one it had computed last and the pictogram froze
->   until the car's own navigation generated that traffic.
->
-> Original notice from adi961: *"Unfortunately I am not able to maintain this project
-> anymore since I dont own the car anymore."*
+# mib2h-android-auto-vc: turn arrows and track info in the Virtual Cockpit
 
-# MIB2 High Android Auto Virtual Cockpit
+**For VW, Skoda and SEAT with MIB2 High / MIB2.5 High (Harman).** The firmware name must start with `MHI2_`. Not for
+Audi or Porsche, MIB1, MIB2 Standard, MIB3 or `MHI2Q_`.
 
-This project aims to finish what VW started. To bring Navigation and music information from AndroidAuto to the VW Virtual Cockpit.
+It shows Android Auto's turn arrow, distance, road name and track info on the digital cockpit, and CarPlay's track info.
+For the phone's **map** on the cockpit, see [mib2h-cluster-map](https://github.com/MacsInSpace/mib2h-cluster-map), which
+includes this jar.
 
 > [!NOTE]
-> This project does not support Car Play. Contributions for Car Play support are very much welcome.
+> **Maintained fork** of [adi961/mib2-android-auto-vc](https://github.com/adi961/mib2-android-auto-vc). adi961 no longer
+> owns the car and stopped maintaining it. This fork was called `mib2-android-auto-vc` too, until 2026-12-26.
+> Report problems in [this fork's issues](https://github.com/MacsInSpace/mib2h-android-auto-vc/issues).
 
-## Features
-- [X] Navigation directions
-- [X] Distance to next maneuver
-- [ ] ~~ETA and arrival time~~ (Not possible since it is not exposed from AndroidAuto)
-- [X] Current title information
-  - [X] Title
-  - [X] Album
-  - [X] Artist
-  - [X] Cover art
-  - [X] With CarPlay: title, album and artist; cover art together with [mib-cluster-map](https://github.com/MacsInSpace/mib-cluster-map)'s `carplay_cover` (`CLUSTERMAP_CARPLAY_COVER=1`)
-  - [ ] Show which app is currently playing music
-- [ ] Prevent forcing navigation view when navigation starts (I don´t yet know if it is possible)
-- [ ] Imperial units (contributions welcome)
+## What it does
 
+- [X] Android Auto: turn arrow, distance to the turn, road name
+- [X] Android Auto: title, artist, album and cover
+- [X] CarPlay: title, artist and album. The cover needs mib2h-cluster-map's `carplay_cover` (`CLUSTERMAP_CARPLAY_COVER=1`;
+  tested on one SEAT `P4709`)
+- [X] Leaves the cockpit's view alone when a route starts: only the "turns" and "music" builds below
+- [ ] ETA and arrival time: Android Auto doesn't give them to the unit this way
+- [ ] CarPlay turn arrows
+- [ ] Which app is playing
 
-> This project does not aim to render google maps from android auto in the VC. Refer to good folks over in [this issue](https://github.com/jilleb/mib2-toolbox/issues/159)
+## The builds
 
-### Tested Train Versions
+| Jar | Made with | What it is |
+|---|---|---|
+| `VCAndroidAuto.jar` | `make jar` | Everything. During a route the cockpit goes to its arrow view, which **replaces the phone's map** on VW |
+| `VCAndroidAutoTurns.jar` | `make turns` | Everything, but the cockpit keeps the view you chose: goes with the map |
+| `VCAndroidAutoMusic.jar` | `make music` | Track info only |
+| `VCAndroidAutoTurns_K3342.jar`, `VCAndroidAutoMusic_K3342.jar` | `make turns-k3342`, `make music-k3342` | The same two for the older software of `K3342` |
 
-| Train version         | Compatible |
-|-----------------------|------------|
-| `MHI2_ER_VWG13_P4521` | Y          |
-| `MHI2_ER_VWG13_K4525` | Y          |
-| `MHI2_ER_VWG13_K4525` | Y          |
-| `MHI2_ER_AU43x`       | N          |
-| `MHI2_ER_AUG24`       | N          |
-| `MHI2_ER_AU62x`       | N          |
+Use one at a time: they hold the same classes.
 
-Other versions may be compatible. Feel free to give it a try and give feedback.
+## Which cars
+
+| Train | |
+|---|---|
+| `MHI2_ER_VWG13_P4521` | tested in cars: adi961's full jar, and this fork's turns build in a Golf R (November 2026; most later changes not yet) |
+| SEAT (`MHI2_ER_SEG11_...`) | the full jar works, also beside the phone's map |
+| `MHI2_ER_VWG13_K4525` | reported working with adi961's version |
+| `MHI2_ER_VWG11_K3342` | own builds, not tested in a car yet |
+| `MHI2_ER_AU43x`, `AU62x`, `AUG24` | **doesn't work**: Audi, other software |
+
+Others may work. The jar replaces parts of the car's own menu software, so a train with different software can lose
+its menu until the jar is removed: have SSH access before you try by hand.
 
 ## Installation
 
-1. Download the latest version of [VCAndroidAuto.jar](https://github.com/adi961/mib2-android-auto-vc/releases/latest/download/VCAndroidAuto.jar)
-2. Download the latest version of [installVCAndroidAuto.sh](https://github.com/adi961/mib2-android-auto-vc/releases/latest/download/installVCAndroidAuto.sh)
-3. Copy both to the root of your sd card
-4. ssh into your mib headunit [guide](https://github.com/jilleb/mib2-toolbox/wiki/SSH-Login)
-5. and run `/fs/sda0/installVCAndroidAuto.sh`
+**With the card, no SSH:** [mib2h-cluster-map](https://github.com/MacsInSpace/mib2h-cluster-map) has all five jars. It checks the
+firmware first, picks the right build, and can take it off again. In its settings:
+`CLUSTERMAP_TURN_INFO=1` (arrows and track info beside the map) or `CLUSTERMAP_MUSIC_INFO=1` (track info only).
+[What they do](https://github.com/MacsInSpace/mib2h-cluster-map/blob/main/docs/Settings.md).
+
+**By hand, full jar, over SSH:** not together with mib2h-cluster-map.
+
+1. Download [VCAndroidAuto.jar](https://github.com/MacsInSpace/mib2h-cluster-map/raw/main/thirdparty/mib2-android-auto-vc/VCAndroidAuto.jar)
+   (0.1.5-beta8, the newest; this fork's own Releases page stops at beta4) and
+   [installVCAndroidAuto.sh](https://github.com/MacsInSpace/mib2h-android-auto-vc/raw/main/tools/installVCAndroidAuto.sh).
+2. Copy both to the root of an SD card and put it in the car.
+3. Log in to the unit over [SSH](https://github.com/jilleb/mib2-toolbox/wiki/SSH-Login) and run `/fs/sda0/installVCAndroidAuto.sh`
+   (`/fs/sdb0/...` for the other slot).
+4. Restart the unit.
+
+To undo: the script keeps the old start file as `lsd.sh.VCAndroidAuto.backup` beside `lsd.sh` in `/mnt/app/eso/hmi/lsd`. Put it
+back, delete `jars/VCAndroidAuto.jar` there, and restart.
+
+**Log:** `/tmp/VCAndroidAuto.log` (at most 1 MB, gone after a restart). For more detail, put a file named `MIBLogger.txt` with the
+word `DEBUG` in the top folder of either SD card.
+
+## Changes since adi961's 0.1.4
+
+- One jar for VW and SEAT: a jar made for one lost music and arrows on the other.
+- Arrows come back after the car sleeps, and for the next route after the phone gave navigation back.
+- The turn picture no longer freezes, and it goes away when the route ends.
+- Roundabouts: right way round in left-hand traffic, and drawn from the exit number when the phone sends no angle (Waze).
+- Album covers change with the track. CarPlay track info, and covers (by Julian0021).
+- Builds without the arrow view, and builds for `K3342`.
+- A log file, and a log level you can set from the SD card.
+
+Which of these a car has confirmed:
+[notes per build](https://github.com/MacsInSpace/mib2h-cluster-map/blob/main/thirdparty/mib2-android-auto-vc/README.md).
 
 ## Examples
 
@@ -84,12 +95,13 @@ Other versions may be compatible. Feel free to give it a try and give feedback.
 
 ## Development
 
-Required software: `make`, `java`, `docker`, `unzip`
+Needs `make`, `java`, `docker`, `unzip`, and a Linux `sed` (on a Mac: run it in a Linux container).
 
-1. Extract your lsd.jxe from your headunit
-2. copy it to the root of this repository
-3. run `make` to extract your lsd.jxe and setup the repo
-4. to add a class to the patch run `make extractOriginal the.class.path.ClassName`
-5. edit the class in the src folder
+1. Copy the `lsd.jxe` of a `P4521` to the root of this repository. It's firmware: never commit it (`.gitignore` leaves it out).
+2. `make` converts and unpacks it, then builds the full jar in `build/out/`.
+3. `make turns` and `make music` build the other two. The K3342 builds also need that train's own converted jar as
+   `lsd_K3342.jar`; `variants/k3342.sh` lists what differs there.
+4. To change another class of the menu software: `make extractOriginal the.class.path.ClassName`, then edit it in `src`.
 
-Based on the great work of [grajen3](https://github.com/grajen3/mib2-lsd-patching) and [andrewleech](https://github.com/andrewleech)
+Based on the great work of [grajen3](https://github.com/grajen3/mib2-lsd-patching), [andrewleech](https://github.com/andrewleech)
+and [adi961](https://github.com/adi961/mib2-android-auto-vc). MIT licence.
