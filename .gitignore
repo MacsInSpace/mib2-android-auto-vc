@@ -7,4 +7,5 @@ lsd_java
 .vscode
 build
 lsd.jar
+lsd_*.jar
 summary.txt
