@@ -4,13 +4,13 @@
 Audi or Porsche, MIB1, MIB2 Standard, MIB3 or `MHI2Q_`.
 
 It shows Android Auto's turn arrow, distance, road name and track info on the digital cockpit, and CarPlay's track info.
-For the phone's **map** on the cockpit, see [mib2h-cluster-map](https://github.com/MacsInSpace/mib2h-cluster-map), which
+For the phone's **map** on the cockpit, see [mib2h-cluster-map](https://github.com/mib2h/mib2h-cluster-map), which
 includes this jar.
 
 > [!NOTE]
 > **Maintained fork** of [adi961/mib2-android-auto-vc](https://github.com/adi961/mib2-android-auto-vc). adi961 no longer
 > owns the car and stopped maintaining it. This fork was called `mib2-android-auto-vc` too, until 2026-12-26.
-> Report problems in [this fork's issues](https://github.com/MacsInSpace/mib2h-android-auto-vc/issues).
+> Report problems in [this fork's issues](https://github.com/mib2h/mib2h-android-auto-vc/issues).
 
 ## What it does
 
@@ -49,16 +49,16 @@ its menu until the jar is removed: have SSH access before you try by hand.
 
 ## Installation
 
-**With the card, no SSH:** [mib2h-cluster-map](https://github.com/MacsInSpace/mib2h-cluster-map) has all five jars. It checks the
+**With the card, no SSH:** [mib2h-cluster-map](https://github.com/mib2h/mib2h-cluster-map) has all five jars. It checks the
 firmware first, picks the right build, and can take it off again. In its settings:
 `CLUSTERMAP_TURN_INFO=1` (arrows and track info beside the map) or `CLUSTERMAP_MUSIC_INFO=1` (track info only).
-[What they do](https://github.com/MacsInSpace/mib2h-cluster-map/blob/main/docs/Settings.md).
+[What they do](https://github.com/mib2h/mib2h-cluster-map/blob/main/docs/Settings.md).
 
 **By hand, full jar, over SSH:** not together with mib2h-cluster-map.
 
-1. Download [VCAndroidAuto.jar](https://github.com/MacsInSpace/mib2h-cluster-map/raw/main/thirdparty/mib2-android-auto-vc/VCAndroidAuto.jar)
+1. Download [VCAndroidAuto.jar](https://github.com/mib2h/mib2h-cluster-map/raw/main/thirdparty/mib2-android-auto-vc/VCAndroidAuto.jar)
    (0.1.5-beta8, the newest; this fork's own Releases page stops at beta4) and
-   [installVCAndroidAuto.sh](https://github.com/MacsInSpace/mib2h-android-auto-vc/raw/main/tools/installVCAndroidAuto.sh).
+   [installVCAndroidAuto.sh](https://github.com/mib2h/mib2h-android-auto-vc/raw/main/tools/installVCAndroidAuto.sh).
 2. Copy both to the root of an SD card and put it in the car.
 3. Log in to the unit over [SSH](https://github.com/jilleb/mib2-toolbox/wiki/SSH-Login) and run `/fs/sda0/installVCAndroidAuto.sh`
    (`/fs/sdb0/...` for the other slot).
@@ -81,7 +81,7 @@ word `DEBUG` in the top folder of either SD card.
 - A log file, and a log level you can set from the SD card.
 
 Which of these a car has confirmed:
-[notes per build](https://github.com/MacsInSpace/mib2h-cluster-map/blob/main/thirdparty/mib2-android-auto-vc/README.md).
+[notes per build](https://github.com/mib2h/mib2h-cluster-map/blob/main/thirdparty/mib2-android-auto-vc/README.md).
 
 ## Examples
 
